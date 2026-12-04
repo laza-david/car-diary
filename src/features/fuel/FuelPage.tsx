@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { calculateAverageConsumption, calculateFuelStats } from '../../lib/fuelConsumption'
 import { parsePositiveNumber } from '../../lib/numbers'
 import { useVehicles } from '../garage/vehicleContext'
+import { formatNumber } from '../../lib/format'
+import FuelCharts from './FuelCharts'
 import { useFuelRecords } from './fuelContext'
 
 const inputClass =
@@ -19,12 +21,6 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function formatNumber(value: number, digits: number): string {
-  return value.toLocaleString('cs-CZ', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  })
-}
 
 // Today's date in the local time zone, in the format used by <input type="date">
 function todayAsInputValue(): string {
@@ -161,6 +157,8 @@ export default function FuelPage() {
           <p className="mt-2 text-3xl font-semibold">{vehicleRecords.length}</p>
         </div>
       </section>
+      
+       <FuelCharts stats={stats} />
 
       <section className="mt-8 rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900">
         <h2 className="text-xl font-semibold">Přidat tankování</h2>
