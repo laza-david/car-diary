@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import type { FuelType, Transmission } from '../../types/vehicle'
 import { useVehicles } from './vehicleContext'
+import { useFuelRecords } from '../fuel/fuelContext'
 
 const fuelTypeLabels: Record<FuelType, string> = {
   petrol: 'Benzín',
@@ -58,6 +59,7 @@ function parseOptionalNumber(text: string): number | null | undefined {
 
 export default function GaragePage() {
   const { vehicles, activeVehicle, addVehicle, selectVehicle, deleteVehicle } = useVehicles()
+  const { deleteRecordsForVehicle } = useFuelRecords()
   const [form, setForm] = useState<FormState>(emptyForm)
   const [error, setError] = useState('')
 
@@ -104,12 +106,15 @@ export default function GaragePage() {
     setError('')
   }
 
-  function handleDelete(id: string, name: string) {
-    const confirmed = window.confirm(
-      `Opravdu smazat vozidlo ${name}? Tuto akci nelze vrátit zpět.`,
-    )
-    if (confirmed) deleteVehicle(id)
+function handleDelete(id: string, name: string) {
+  const confirmed = window.confirm(
+    `Opravdu smazat vozidlo ${name} včetně všech jeho záznamů? Tuto akci nelze vrátit zpět.`,
+  )
+  if (confirmed) {
+    deleteVehicle(id)
+    deleteRecordsForVehicle(id)
   }
+}
 
   return (
     <div className="max-w-3xl">
