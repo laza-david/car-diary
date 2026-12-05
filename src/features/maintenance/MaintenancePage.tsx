@@ -5,6 +5,7 @@ import { parseOptionalNonNegativeNumber, parsePositiveNumber } from '../../lib/n
 import type { MaintenanceCategory } from '../../types/maintenance'
 import { useVehicles } from '../garage/vehicleContext'
 import { useMaintenanceRecords } from './maintenanceContext'
+import MaintenanceTabs from './MaintenanceTabs'
 
 const categoryLabels: Record<MaintenanceCategory, string> = {
   maintenance: 'Údržba',
@@ -150,6 +151,7 @@ export default function MaintenancePage() {
       <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
         {activeVehicle.make} {activeVehicle.model}
       </p>
+      <MaintenanceTabs />
 
       <section className="mt-6 grid gap-4 sm:grid-cols-2">
         <div className="rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900">

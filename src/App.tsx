@@ -7,6 +7,8 @@ import GaragePage from './features/garage/GaragePage'
 import VehicleProvider from './features/garage/VehicleProvider'
 import MaintenancePage from './features/maintenance/MaintenancePage'
 import MaintenanceProvider from './features/maintenance/MaintenanceProvider'
+import PartIntervalProvider from './features/maintenance/PartIntervalProvider'
+import PartsStatusPage from './features/maintenance/PartsStatusPage'
 
 const placeholderPages = [
   { path: '/', title: 'Přehled', description: 'Tady bude přehled vašeho auta.' },
@@ -20,22 +22,25 @@ function App() {
     <VehicleProvider>
       <FuelProvider>
         <MaintenanceProvider>
-          <BrowserRouter>
-            <Routes>
-              <Route element={<AppLayout />}>
-                {placeholderPages.map((page) => (
-                  <Route
-                    key={page.path}
-                    path={page.path}
-                    element={<PlaceholderPage title={page.title} description={page.description} />}
-                  />
-                ))}
-                <Route path="/garage" element={<GaragePage />} />
-                <Route path="/fuel" element={<FuelPage />} />
-                <Route path="/maintenance" element={<MaintenancePage />} />
-              </Route>
-            </Routes>
-          </BrowserRouter>
+          <PartIntervalProvider>
+            <BrowserRouter>
+              <Routes>
+                <Route element={<AppLayout />}>
+                  {placeholderPages.map((page) => (
+                    <Route
+                      key={page.path}
+                      path={page.path}
+                      element={<PlaceholderPage title={page.title} description={page.description} />}
+                    />
+                  ))}
+                  <Route path="/garage" element={<GaragePage />} />
+                  <Route path="/fuel" element={<FuelPage />} />
+                  <Route path="/maintenance" element={<MaintenancePage />} />
+                  <Route path="/maintenance/parts" element={<PartsStatusPage />} />
+                </Route>
+              </Routes>
+            </BrowserRouter>
+          </PartIntervalProvider>
         </MaintenanceProvider>
       </FuelProvider>
     </VehicleProvider>

@@ -3,6 +3,7 @@ import type { FuelType, Transmission } from '../../types/vehicle'
 import { useVehicles } from './vehicleContext'
 import { useFuelRecords } from '../fuel/fuelContext'
 import { useMaintenanceRecords } from '../maintenance/maintenanceContext'
+import { usePartIntervals } from '../maintenance/partIntervalContext'
 
 const fuelTypeLabels: Record<FuelType, string> = {
   petrol: 'Benzín',
@@ -62,6 +63,7 @@ export default function GaragePage() {
   const { vehicles, activeVehicle, addVehicle, selectVehicle, deleteVehicle } = useVehicles()
   const { deleteRecordsForVehicle } = useFuelRecords()
   const { deleteRecordsForVehicle: deleteMaintenanceForVehicle } = useMaintenanceRecords()
+  const { deleteIntervalsForVehicle } = usePartIntervals()
   const [form, setForm] = useState<FormState>(emptyForm)
   const [error, setError] = useState('')
 
@@ -116,6 +118,7 @@ function handleDelete(id: string, name: string) {
     deleteVehicle(id)
     deleteRecordsForVehicle(id)
     deleteMaintenanceForVehicle(id)
+    deleteIntervalsForVehicle(id)
   }
 }
 
