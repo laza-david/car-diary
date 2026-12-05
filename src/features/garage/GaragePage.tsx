@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import type { FuelType, Transmission } from '../../types/vehicle'
 import { useVehicles } from './vehicleContext'
 import { useFuelRecords } from '../fuel/fuelContext'
+import { useMaintenanceRecords } from '../maintenance/maintenanceContext'
 
 const fuelTypeLabels: Record<FuelType, string> = {
   petrol: 'Benzín',
@@ -60,6 +61,7 @@ function parseOptionalNumber(text: string): number | null | undefined {
 export default function GaragePage() {
   const { vehicles, activeVehicle, addVehicle, selectVehicle, deleteVehicle } = useVehicles()
   const { deleteRecordsForVehicle } = useFuelRecords()
+  const { deleteRecordsForVehicle: deleteMaintenanceForVehicle } = useMaintenanceRecords()
   const [form, setForm] = useState<FormState>(emptyForm)
   const [error, setError] = useState('')
 
@@ -113,6 +115,7 @@ function handleDelete(id: string, name: string) {
   if (confirmed) {
     deleteVehicle(id)
     deleteRecordsForVehicle(id)
+    deleteMaintenanceForVehicle(id)
   }
 }
 
