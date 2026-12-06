@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ALL_COST_GROUPS,
@@ -11,7 +11,7 @@ import {
 import { formatDateString, formatNumber, todayAsInputValue } from '../../lib/format'
 import { parsePositiveNumber } from '../../lib/numbers'
 import { calculateTrackedDistanceKm } from '../../lib/trackedDistance'
-import type { ExpenseCategory } from '../../types/expense'
+import type { ExpenseCategory, ExpenseRecord } from '../../types/expense'
 import { useFuelRecords } from '../fuel/fuelContext'
 import { useVehicles } from '../garage/vehicleContext'
 import { useMaintenanceRecords } from '../maintenance/maintenanceContext'
@@ -58,15 +58,28 @@ function createEmptyForm() {
 
 type FormState = ReturnType<typeof createEmptyForm>
 
+// Fills the form with the data of an existing expense (the amount becomes text)
+function formFromRecord(record: ExpenseRecord): FormState {
+  return {
+    date: record.date,
+    category: record.category,
+    amount: String(record.amount),
+    note: record.note,
+  }
+}
+
 export default function ExpensesPage() {
   const { activeVehicle } = useVehicles()
   const { records: fuelRecords } = useFuelRecords()
   const { records: maintenanceRecords } = useMaintenanceRecords()
-  const { records: expenseRecords, addRecord, deleteRecord } = useExpenses()
+  const { records: expenseRecords, addRecord, updateRecord, deleteRecord } = useExpenses()
   const [today] = useState(() => new Date())
   const [selectedYear, setSelectedYear] = useState<number | null>(null)
   const [form, setForm] = useState<FormState>(createEmptyForm)
+  // The id of the expense being edited, null when a new expense is being added
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const formRef = useRef<HTMLElement>(null)
 
   if (!activeVehicle) {
     return (
@@ -117,6 +130,19 @@ export default function ExpensesPage() {
     setForm((current) => ({ ...current, [key]: value }))
   }
 
+  function startEditing(record: ExpenseRecord) {
+    setForm(formFromRecord(record))
+    setEditingId(record.id)
+    setError('')
+    formRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  function cancelEditing() {
+    setForm(createEmptyForm())
+    setEditingId(null)
+    setError('')
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const amount = parsePositiveNumber(form.amount)
@@ -130,19 +156,29 @@ export default function ExpensesPage() {
       return
     }
 
-    addRecord({
+    const data = {
       vehicleId,
       date: form.date,
       category: form.category,
       amount,
       note: form.note.trim(),
-    })
+    }
+
+    if (editingId !== null) {
+      updateRecord(editingId, data)
+    } else {
+      addRecord(data)
+    }
     setForm(createEmptyForm())
+    setEditingId(null)
     setError('')
   }
 
   function handleDelete(id: string) {
-    if (window.confirm('Opravdu smazat tento výdaj?')) deleteRecord(id)
+    if (window.confirm('Opravdu smazat tento výdaj?')) {
+      deleteRecord(id)
+      if (editingId === id) cancelEditing()
+    }
   }
 
   return (
@@ -232,8 +268,13 @@ export default function ExpensesPage() {
         )}
       </section>
 
-      <section className="mt-8 rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900">
-        <h2 className="text-xl font-semibold">Přidat výdaj</h2>
+      <section
+        ref={formRef}
+        className="mt-8 rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900"
+      >
+        <h2 className="text-xl font-semibold">
+          {editingId !== null ? 'Upravit výdaj' : 'Přidat výdaj'}
+        </h2>
         <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
           Palivo a servis se sem započítávají samy z tankování a servisu.
         </p>
@@ -279,12 +320,23 @@ export default function ExpensesPage() {
 
           {error && <p className="text-sm text-red-600">{error}</p>}
 
-          <button
-            type="submit"
-            className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
-          >
-            Přidat výdaj
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              {editingId !== null ? 'Uložit změny' : 'Přidat výdaj'}
+            </button>
+            {editingId !== null && (
+              <button
+                type="button"
+                onClick={cancelEditing}
+                className="rounded-xl px-5 py-2.5 text-sm font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                Zrušit
+              </button>
+            )}
+          </div>
         </form>
       </section>
 
@@ -307,13 +359,22 @@ export default function ExpensesPage() {
                   <p className="whitespace-nowrap text-sm font-semibold">
                     {formatMoney(record.amount)}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(record.id)}
-                    className="text-xs font-medium text-red-600 hover:underline"
-                  >
-                    Smazat
-                  </button>
+                  <div className="flex justify-end gap-3">
+                    <button
+                      type="button"
+                      onClick={() => startEditing(record)}
+                      className="text-xs font-medium text-blue-600 hover:underline"
+                    >
+                      Upravit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(record.id)}
+                      className="text-xs font-medium text-red-600 hover:underline"
+                    >
+                      Smazat
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}

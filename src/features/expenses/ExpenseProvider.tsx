@@ -20,6 +20,11 @@ export default function ExpenseProvider({ children }: { children: ReactNode }) {
     update([...records, record])
   }
 
+  // Replaces the filled-in data of a record; its id and creation time stay the same
+  function updateRecord(id: string, data: NewExpenseRecord) {
+    update(records.map((record) => (record.id === id ? { ...record, ...data } : record)))
+  }
+
   function deleteRecord(id: string) {
     update(records.filter((record) => record.id !== id))
   }
@@ -29,7 +34,9 @@ export default function ExpenseProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <ExpenseContext.Provider value={{ records, addRecord, deleteRecord, deleteRecordsForVehicle }}>
+    <ExpenseContext.Provider
+      value={{ records, addRecord, updateRecord, deleteRecord, deleteRecordsForVehicle }}
+    >
       {children}
     </ExpenseContext.Provider>
   )

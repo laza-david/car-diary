@@ -29,6 +29,11 @@ export default function MaintenanceProvider({ children }: { children: ReactNode 
     update([...records, record])
   }
 
+  // Replaces the filled-in data of a record; its id and creation time stay the same
+  function updateRecord(id: string, data: NewMaintenanceRecord) {
+    update(records.map((record) => (record.id === id ? { ...record, ...data } : record)))
+  }
+
   function deleteRecord(id: string) {
     update(records.filter((record) => record.id !== id))
   }
@@ -57,7 +62,15 @@ export default function MaintenanceProvider({ children }: { children: ReactNode 
 
   return (
     <MaintenanceContext.Provider
-      value={{ records, parts, addRecord, deleteRecord, deleteRecordsForVehicle, addCustomPart }}
+      value={{
+        records,
+        parts,
+        addRecord,
+        updateRecord,
+        deleteRecord,
+        deleteRecordsForVehicle,
+        addCustomPart,
+      }}
     >
       {children}
     </MaintenanceContext.Provider>

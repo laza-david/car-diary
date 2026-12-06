@@ -1,17 +1,12 @@
-import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { formatDateString, formatNumber, todayAsInputValue } from '../../lib/format'
 import { parseOptionalNonNegativeNumber, parsePositiveNumber } from '../../lib/numbers'
-import type { MaintenanceCategory } from '../../types/maintenance'
+import type { MaintenanceCategory, MaintenanceRecord } from '../../types/maintenance'
 import { useVehicles } from '../garage/vehicleContext'
 import { useMaintenanceRecords } from './maintenanceContext'
+import { maintenanceCategoryLabels } from './maintenanceLabels'
 import MaintenanceTabs from './MaintenanceTabs'
-
-const categoryLabels: Record<MaintenanceCategory, string> = {
-  maintenance: 'Údržba',
-  repair: 'Oprava',
-  other: 'Ostatní',
-}
 
 const inputClass =
   'w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600 dark:border-neutral-700 dark:bg-neutral-950'
@@ -41,12 +36,29 @@ function createEmptyForm() {
 
 type FormState = ReturnType<typeof createEmptyForm>
 
+// Fills the form with the data of an existing record (numbers become text)
+function formFromRecord(record: MaintenanceRecord): FormState {
+  return {
+    date: record.date,
+    odometerKm: String(record.odometerKm),
+    category: record.category,
+    partIds: [...record.partIds],
+    description: record.description,
+    totalPrice: record.totalPrice === null ? '' : String(record.totalPrice),
+    provider: record.provider,
+  }
+}
+
 export default function MaintenancePage() {
   const { activeVehicle } = useVehicles()
-  const { records, parts, addRecord, deleteRecord, addCustomPart } = useMaintenanceRecords()
+  const { records, parts, addRecord, updateRecord, deleteRecord, addCustomPart } =
+    useMaintenanceRecords()
   const [form, setForm] = useState<FormState>(createEmptyForm)
+  // The id of the record being edited, null when a new record is being added
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [newPartName, setNewPartName] = useState('')
   const [error, setError] = useState('')
+  const formRef = useRef<HTMLElement>(null)
 
   if (!activeVehicle) {
     return (
@@ -103,6 +115,21 @@ export default function MaintenancePage() {
     }
   }
 
+  function startEditing(record: MaintenanceRecord) {
+    setForm(formFromRecord(record))
+    setEditingId(record.id)
+    setNewPartName('')
+    setError('')
+    formRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  function cancelEditing() {
+    setForm(createEmptyForm())
+    setEditingId(null)
+    setNewPartName('')
+    setError('')
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!activeVehicle) return
@@ -127,7 +154,7 @@ export default function MaintenancePage() {
       return
     }
 
-    addRecord({
+    const data = {
       vehicleId: activeVehicle.id,
       date: form.date,
       odometerKm,
@@ -136,13 +163,23 @@ export default function MaintenancePage() {
       description: form.description.trim(),
       totalPrice,
       provider: form.provider.trim(),
-    })
+    }
+
+    if (editingId !== null) {
+      updateRecord(editingId, data)
+    } else {
+      addRecord(data)
+    }
     setForm(createEmptyForm())
+    setEditingId(null)
     setError('')
   }
 
   function handleDelete(id: string) {
-    if (window.confirm('Opravdu smazat tento servisní záznam?')) deleteRecord(id)
+    if (window.confirm('Opravdu smazat tento servisní záznam?')) {
+      deleteRecord(id)
+      if (editingId === id) cancelEditing()
+    }
   }
 
   return (
@@ -168,8 +205,13 @@ export default function MaintenancePage() {
         </div>
       </section>
 
-      <section className="mt-8 rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900">
-        <h2 className="text-xl font-semibold">Přidat servisní záznam</h2>
+      <section
+        ref={formRef}
+        className="mt-8 rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900"
+      >
+        <h2 className="text-xl font-semibold">
+          {editingId !== null ? 'Upravit servisní záznam' : 'Přidat servisní záznam'}
+        </h2>
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Datum">
@@ -194,7 +236,7 @@ export default function MaintenancePage() {
                 value={form.category}
                 onChange={(e) => updateField('category', e.target.value as MaintenanceCategory)}
               >
-                {Object.entries(categoryLabels).map(([value, label]) => (
+                {Object.entries(maintenanceCategoryLabels).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
@@ -264,12 +306,23 @@ export default function MaintenancePage() {
 
           {error && <p className="text-sm text-red-600">{error}</p>}
 
-          <button
-            type="submit"
-            className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
-          >
-            Přidat záznam
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              {editingId !== null ? 'Uložit změny' : 'Přidat záznam'}
+            </button>
+            {editingId !== null && (
+              <button
+                type="button"
+                onClick={cancelEditing}
+                className="rounded-xl px-5 py-2.5 text-sm font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                Zrušit
+              </button>
+            )}
+          </div>
         </form>
       </section>
 
@@ -286,7 +339,7 @@ export default function MaintenancePage() {
               <div>
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">
                   {formatDateString(record.date)} · {formatNumber(record.odometerKm, 0)} km ·{' '}
-                  {categoryLabels[record.category]}
+                  {maintenanceCategoryLabels[record.category]}
                 </p>
                 {record.partIds.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -313,13 +366,22 @@ export default function MaintenancePage() {
                     {formatNumber(record.totalPrice, 0)} Kč
                   </p>
                 )}
-                <button
-                  type="button"
-                  onClick={() => handleDelete(record.id)}
-                  className="mt-2 text-xs font-medium text-red-600 hover:underline"
-                >
-                  Smazat
-                </button>
+                <div className="mt-2 flex justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => startEditing(record)}
+                    className="text-xs font-medium text-blue-600 hover:underline"
+                  >
+                    Upravit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(record.id)}
+                    className="text-xs font-medium text-red-600 hover:underline"
+                  >
+                    Smazat
+                  </button>
+                </div>
               </div>
             </div>
           </div>

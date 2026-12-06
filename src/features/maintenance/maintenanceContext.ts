@@ -6,6 +6,7 @@ export type MaintenanceContextValue = {
   // Ready-made parts followed by the user's own parts
   parts: ServicePart[]
   addRecord: (data: NewMaintenanceRecord) => void
+  updateRecord: (id: string, data: NewMaintenanceRecord) => void
   deleteRecord: (id: string) => void
   deleteRecordsForVehicle: (vehicleId: string) => void
   // Returns the new part (or the existing one with the same name), null for an empty name

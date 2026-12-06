@@ -4,6 +4,7 @@ import type { ExpenseRecord, NewExpenseRecord } from '../../types/expense'
 export type ExpenseContextValue = {
   records: ExpenseRecord[]
   addRecord: (data: NewExpenseRecord) => void
+  updateRecord: (id: string, data: NewExpenseRecord) => void
   deleteRecord: (id: string) => void
   deleteRecordsForVehicle: (vehicleId: string) => void
 }
