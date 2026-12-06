@@ -4,7 +4,8 @@ import type { Deadline, NewDeadline } from '../../types/deadline'
 export type DeadlineContextValue = {
   deadlines: Deadline[]
   addDeadline: (data: NewDeadline) => void
-  // Marks the deadline as done today
+  updateDeadline: (id: string, data: NewDeadline) => void
+  // Marks the deadline as done on the given date
   markDone: (id: string, doneDate: string) => void
   deleteDeadline: (id: string) => void
   deleteDeadlinesForVehicle: (vehicleId: string) => void

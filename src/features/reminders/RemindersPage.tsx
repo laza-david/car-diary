@@ -1,13 +1,18 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { buildReminderItems, type ReminderLevel } from '../../lib/deadlines'
+import { buildReminderItems } from '../../lib/deadlines'
 import { formatDateString, formatNumber, todayAsInputValue } from '../../lib/format'
 import { parseOptionalNonNegativeNumber } from '../../lib/numbers'
-import type { PartStatus } from '../../lib/partStatus'
 import type { Deadline, DeadlineKind } from '../../types/deadline'
 import { useVehicles } from '../garage/vehicleContext'
 import { usePartStatuses } from '../maintenance/usePartStatuses'
 import { useDeadlines } from './deadlineContext'
+import {
+  describeDays,
+  describePartRemaining,
+  reminderLevelClasses,
+  reminderLevelLabels,
+} from './reminderText'
 
 const kindLabels: Record<DeadlineKind, string> = {
   stk: 'STK',
@@ -15,18 +20,6 @@ const kindLabels: Record<DeadlineKind, string> = {
   insurance: 'Pojištění',
   'road-tax': 'Silniční daň',
   other: 'Ostatní',
-}
-
-const levelLabels: Record<ReminderLevel, string> = {
-  overdue: 'Po termínu',
-  soon: 'Brzy',
-  ok: 'V pořádku',
-}
-
-const levelClasses: Record<ReminderLevel, string> = {
-  overdue: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
-  soon: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-  ok: 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300',
 }
 
 const inputClass =
@@ -43,37 +36,6 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function pluralDays(count: number): string {
-  if (count === 1) return 'den'
-  if (count >= 2 && count <= 4) return 'dny'
-  return 'dní'
-}
-
-function describeDays(daysLeft: number): string {
-  if (daysLeft === 0) return 'Termín je dnes'
-  if (daysLeft > 0) return `Za ${daysLeft} ${pluralDays(daysLeft)}`
-  return `Po termínu o ${-daysLeft} ${pluralDays(-daysLeft)}`
-}
-
-function describePartRemaining(status: PartStatus): string {
-  const texts: string[] = []
-  if (status.kmRemaining !== null) {
-    texts.push(
-      status.kmRemaining >= 0
-        ? `Zbývá ${formatNumber(status.kmRemaining, 0)} km`
-        : `Po termínu o ${formatNumber(-status.kmRemaining, 0)} km`,
-    )
-  }
-  if (status.monthsRemaining !== null) {
-    texts.push(
-      status.monthsRemaining >= 0
-        ? `Zbývá ${status.monthsRemaining} měs.`
-        : `Po termínu o ${-status.monthsRemaining} měs.`,
-    )
-  }
-  return texts.join(' · ')
-}
-
 function createEmptyForm() {
   return {
     kind: 'stk' as DeadlineKind,
@@ -86,12 +48,26 @@ function createEmptyForm() {
 
 type FormState = ReturnType<typeof createEmptyForm>
 
+// Fills the form with the data of an existing deadline (numbers become text)
+function formFromDeadline(deadline: Deadline): FormState {
+  return {
+    kind: deadline.kind,
+    title: deadline.title,
+    dueDate: deadline.dueDate,
+    repeatMonths: deadline.repeatMonths === null ? '' : String(deadline.repeatMonths),
+    note: deadline.note,
+  }
+}
+
 export default function RemindersPage() {
   const { activeVehicle } = useVehicles()
-  const { deadlines, addDeadline, markDone, deleteDeadline } = useDeadlines()
+  const { deadlines, addDeadline, updateDeadline, markDone, deleteDeadline } = useDeadlines()
   const { statuses, today } = usePartStatuses()
   const [form, setForm] = useState<FormState>(createEmptyForm)
+  // The id of the deadline being edited, null when a new deadline is being added
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const formRef = useRef<HTMLElement>(null)
 
   if (!activeVehicle) {
     return (
@@ -122,6 +98,19 @@ export default function RemindersPage() {
     setForm((current) => ({ ...current, [key]: value }))
   }
 
+  function startEditing(deadline: Deadline) {
+    setForm(formFromDeadline(deadline))
+    setEditingId(deadline.id)
+    setError('')
+    formRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  function cancelEditing() {
+    setForm(createEmptyForm())
+    setEditingId(null)
+    setError('')
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
@@ -137,20 +126,30 @@ export default function RemindersPage() {
       setError('Vyplňte datum termínu.')
       return
     }
-    if (repeatMonths === undefined || (repeatMonths !== null && (repeatMonths <= 0 || !Number.isInteger(repeatMonths)))) {
+    if (
+      repeatMonths === undefined ||
+      (repeatMonths !== null && (repeatMonths <= 0 || !Number.isInteger(repeatMonths)))
+    ) {
       setError('Opakování musí být celé kladné číslo (počet měsíců), nebo pole nechte prázdné.')
       return
     }
 
-    addDeadline({
+    const data = {
       vehicleId,
       title,
       kind: form.kind,
       dueDate: form.dueDate,
       repeatMonths,
       note: form.note.trim(),
-    })
+    }
+
+    if (editingId !== null) {
+      updateDeadline(editingId, data)
+    } else {
+      addDeadline(data)
+    }
     setForm(createEmptyForm())
+    setEditingId(null)
     setError('')
   }
 
@@ -159,7 +158,10 @@ export default function RemindersPage() {
   }
 
   function handleDelete(id: string) {
-    if (window.confirm('Opravdu smazat tento termín?')) deleteDeadline(id)
+    if (window.confirm('Opravdu smazat tento termín?')) {
+      deleteDeadline(id)
+      if (editingId === id) cancelEditing()
+    }
   }
 
   return (
@@ -209,9 +211,9 @@ export default function RemindersPage() {
                     <p className="mt-1 text-sm">{describePartRemaining(status)}</p>
                   </div>
                   <span
-                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${levelClasses[item.level]}`}
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${reminderLevelClasses[item.level]}`}
                   >
-                    {levelLabels[item.level]}
+                    {reminderLevelLabels[item.level]}
                   </span>
                 </div>
                 <Link
@@ -251,18 +253,25 @@ export default function RemindersPage() {
                   {deadline.note && <p className="mt-2 text-sm">{deadline.note}</p>}
                 </div>
                 <span
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${levelClasses[item.level]}`}
+                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${reminderLevelClasses[item.level]}`}
                 >
-                  {levelLabels[item.level]}
+                  {reminderLevelLabels[item.level]}
                 </span>
               </div>
-              <div className="mt-4 flex gap-4">
+              <div className="mt-4 flex items-center gap-4">
                 <button
                   type="button"
                   onClick={() => handleDone(deadline)}
                   className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
                 >
                   Hotovo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startEditing(deadline)}
+                  className="text-sm font-medium text-blue-600 hover:underline"
+                >
+                  Upravit
                 </button>
                 <button
                   type="button"
@@ -277,8 +286,13 @@ export default function RemindersPage() {
         })}
       </section>
 
-      <section className="mt-8 rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900">
-        <h2 className="text-xl font-semibold">Přidat termín</h2>
+      <section
+        ref={formRef}
+        className="mt-8 rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900"
+      >
+        <h2 className="text-xl font-semibold">
+          {editingId !== null ? 'Upravit termín' : 'Přidat termín'}
+        </h2>
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Typ">
@@ -328,12 +342,23 @@ export default function RemindersPage() {
 
           {error && <p className="text-sm text-red-600">{error}</p>}
 
-          <button
-            type="submit"
-            className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
-          >
-            Přidat termín
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              {editingId !== null ? 'Uložit změny' : 'Přidat termín'}
+            </button>
+            {editingId !== null && (
+              <button
+                type="button"
+                onClick={cancelEditing}
+                className="rounded-xl px-5 py-2.5 text-sm font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                Zrušit
+              </button>
+            )}
+          </div>
         </form>
       </section>
 
