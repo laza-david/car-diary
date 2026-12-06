@@ -1,9 +1,10 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { formatNumber, todayAsInputValue } from '../../lib/format'
 import { calculateAverageConsumption, calculateFuelStats } from '../../lib/fuelConsumption'
 import { parsePositiveNumber } from '../../lib/numbers'
+import type { FuelRecord } from '../../types/fuel'
 import { useVehicles } from '../garage/vehicleContext'
-import { formatNumber } from '../../lib/format'
 import FuelCharts from './FuelCharts'
 import { useFuelRecords } from './fuelContext'
 
@@ -21,15 +22,6 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-
-// Today's date in the local time zone, in the format used by <input type="date">
-function todayAsInputValue(): string {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${now.getFullYear()}-${month}-${day}`
-}
-
 function createEmptyForm() {
   return {
     date: todayAsInputValue(),
@@ -45,11 +37,28 @@ function createEmptyForm() {
 
 type FormState = ReturnType<typeof createEmptyForm>
 
+// Fills the form with the data of an existing record (numbers become text)
+function formFromRecord(record: FuelRecord): FormState {
+  return {
+    date: record.date,
+    odometerKm: String(record.odometerKm),
+    liters: String(record.liters),
+    pricePerLiter: String(record.pricePerLiter),
+    totalPrice: String(record.totalPrice),
+    station: record.station,
+    isFullTank: record.isFullTank,
+    missedPreviousFill: record.missedPreviousFill,
+  }
+}
+
 export default function FuelPage() {
   const { activeVehicle } = useVehicles()
-  const { records, addRecord, deleteRecord } = useFuelRecords()
+  const { records, addRecord, updateRecord, deleteRecord } = useFuelRecords()
   const [form, setForm] = useState<FormState>(createEmptyForm)
+  // The id of the record being edited, null when a new record is being added
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const formRef = useRef<HTMLElement>(null)
 
   if (!activeVehicle) {
     return (
@@ -76,6 +85,19 @@ export default function FuelPage() {
 
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  function startEditing(record: FuelRecord) {
+    setForm(formFromRecord(record))
+    setEditingId(record.id)
+    setError('')
+    formRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  function cancelEditing() {
+    setForm(createEmptyForm())
+    setEditingId(null)
+    setError('')
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -110,7 +132,7 @@ export default function FuelPage() {
       return
     }
 
-    addRecord({
+    const data = {
       vehicleId: activeVehicle.id,
       date: form.date,
       odometerKm,
@@ -120,13 +142,23 @@ export default function FuelPage() {
       station: form.station.trim(),
       isFullTank: form.isFullTank,
       missedPreviousFill: form.missedPreviousFill,
-    })
+    }
+
+    if (editingId !== null) {
+      updateRecord(editingId, data)
+    } else {
+      addRecord(data)
+    }
     setForm(createEmptyForm())
+    setEditingId(null)
     setError('')
   }
 
   function handleDelete(id: string) {
-    if (window.confirm('Opravdu smazat toto tankování?')) deleteRecord(id)
+    if (window.confirm('Opravdu smazat toto tankování?')) {
+      deleteRecord(id)
+      if (editingId === id) cancelEditing()
+    }
   }
 
   return (
@@ -157,11 +189,16 @@ export default function FuelPage() {
           <p className="mt-2 text-3xl font-semibold">{vehicleRecords.length}</p>
         </div>
       </section>
-      
-       <FuelCharts stats={stats} />
 
-      <section className="mt-8 rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900">
-        <h2 className="text-xl font-semibold">Přidat tankování</h2>
+      <FuelCharts stats={stats} />
+
+      <section
+        ref={formRef}
+        className="mt-8 rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900"
+      >
+        <h2 className="text-xl font-semibold">
+          {editingId !== null ? 'Upravit tankování' : 'Přidat tankování'}
+        </h2>
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Datum">
@@ -234,12 +271,23 @@ export default function FuelPage() {
 
           {error && <p className="text-sm text-red-600">{error}</p>}
 
-          <button
-            type="submit"
-            className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
-          >
-            Přidat tankování
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              {editingId !== null ? 'Uložit změny' : 'Přidat tankování'}
+            </button>
+            {editingId !== null && (
+              <button
+                type="button"
+                onClick={cancelEditing}
+                className="rounded-xl px-5 py-2.5 text-sm font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                Zrušit
+              </button>
+            )}
+          </div>
         </form>
       </section>
 
@@ -292,7 +340,14 @@ export default function FuelPage() {
                         : '—'}
                     </td>
                     <td className="py-2.5 pr-4">{record.station || '—'}</td>
-                    <td className="py-2.5 text-right">
+                    <td className="whitespace-nowrap py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => startEditing(record)}
+                        className="mr-3 text-xs font-medium text-blue-600 hover:underline"
+                      >
+                        Upravit
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleDelete(record.id)}

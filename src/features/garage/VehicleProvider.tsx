@@ -35,6 +35,13 @@ export default function VehicleProvider({ children }: { children: ReactNode }) {
     selectVehicle(vehicle.id)
   }
 
+  // Replaces the filled-in data of a vehicle; its id and creation time stay the same
+  function updateVehicle(id: string, data: NewVehicle) {
+    const next = vehicles.map((vehicle) => (vehicle.id === id ? { ...vehicle, ...data } : vehicle))
+    setVehicles(next)
+    saveVehicles(next)
+  }
+
   function deleteVehicle(id: string) {
     const next = vehicles.filter((vehicle) => vehicle.id !== id)
     setVehicles(next)
@@ -48,7 +55,7 @@ export default function VehicleProvider({ children }: { children: ReactNode }) {
 
   return (
     <VehicleContext.Provider
-      value={{ vehicles, activeVehicle, addVehicle, selectVehicle, deleteVehicle }}
+      value={{ vehicles, activeVehicle, addVehicle, updateVehicle, selectVehicle, deleteVehicle }}
     >
       {children}
     </VehicleContext.Provider>

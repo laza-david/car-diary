@@ -1,11 +1,12 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import type { FuelType, Transmission } from '../../types/vehicle'
-import { useVehicles } from './vehicleContext'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { parseOptionalNonNegativeNumber } from '../../lib/numbers'
+import type { FuelType, NewVehicle, Transmission, Vehicle } from '../../types/vehicle'
+import { useExpenses } from '../expenses/expenseContext'
 import { useFuelRecords } from '../fuel/fuelContext'
 import { useMaintenanceRecords } from '../maintenance/maintenanceContext'
 import { usePartIntervals } from '../maintenance/partIntervalContext'
-import { useExpenses } from '../expenses/expenseContext'
 import { useDeadlines } from '../reminders/deadlineContext'
+import { useVehicles } from './vehicleContext'
 
 const fuelTypeLabels: Record<FuelType, string> = {
   petrol: 'Benzín',
@@ -38,6 +39,24 @@ const emptyForm = {
 
 type FormState = typeof emptyForm
 
+// Fills the form with the data of an existing vehicle (numbers become text)
+function formFromVehicle(vehicle: Vehicle): FormState {
+  return {
+    make: vehicle.make,
+    model: vehicle.model,
+    generation: vehicle.generation,
+    year: vehicle.year === null ? '' : String(vehicle.year),
+    engine: vehicle.engine,
+    fuelType: vehicle.fuelType,
+    transmission: vehicle.transmission,
+    registrationNumber: vehicle.registrationNumber,
+    vin: vehicle.vin,
+    purchaseDate: vehicle.purchaseDate,
+    purchasePrice: vehicle.purchasePrice === null ? '' : String(vehicle.purchasePrice),
+    startOdometerKm: vehicle.startOdometerKm === null ? '' : String(vehicle.startOdometerKm),
+  }
+}
+
 const inputClass =
   'w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600 dark:border-neutral-700 dark:bg-neutral-950'
 
@@ -52,27 +71,36 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-// Converts text from a form field to a number. Empty text means "not provided" (null).
-// Returns undefined when the text is not a valid non-negative number.
-function parseOptionalNumber(text: string): number | null | undefined {
-  const trimmed = text.trim().replace(',', '.')
-  if (trimmed === '') return null
-  const value = Number(trimmed)
-  return Number.isFinite(value) && value >= 0 ? value : undefined
-}
-
 export default function GaragePage() {
-  const { vehicles, activeVehicle, addVehicle, selectVehicle, deleteVehicle } = useVehicles()
+  const { vehicles, activeVehicle, addVehicle, updateVehicle, selectVehicle, deleteVehicle } =
+    useVehicles()
   const { deleteRecordsForVehicle } = useFuelRecords()
   const { deleteRecordsForVehicle: deleteMaintenanceForVehicle } = useMaintenanceRecords()
   const { deleteIntervalsForVehicle } = usePartIntervals()
   const { deleteRecordsForVehicle: deleteExpensesForVehicle } = useExpenses()
   const { deleteDeadlinesForVehicle } = useDeadlines()
+
   const [form, setForm] = useState<FormState>(emptyForm)
+  // The id of the vehicle being edited, null when a new vehicle is being added
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const formRef = useRef<HTMLElement>(null)
 
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  function startEditing(vehicle: Vehicle) {
+    setForm(formFromVehicle(vehicle))
+    setEditingId(vehicle.id)
+    setError('')
+    formRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  function cancelEditing() {
+    setForm(emptyForm)
+    setEditingId(null)
+    setError('')
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -83,9 +111,9 @@ export default function GaragePage() {
       return
     }
 
-    const year = parseOptionalNumber(form.year)
-    const purchasePrice = parseOptionalNumber(form.purchasePrice)
-    const startOdometerKm = parseOptionalNumber(form.startOdometerKm)
+    const year = parseOptionalNonNegativeNumber(form.year)
+    const purchasePrice = parseOptionalNonNegativeNumber(form.purchasePrice)
+    const startOdometerKm = parseOptionalNonNegativeNumber(form.startOdometerKm)
 
     if (year === undefined || purchasePrice === undefined || startOdometerKm === undefined) {
       setError('Rok, cena a kilometry musí být čísla (nesmí být záporná).')
@@ -96,7 +124,7 @@ export default function GaragePage() {
       return
     }
 
-    addVehicle({
+    const data: NewVehicle = {
       make: form.make.trim(),
       model: form.model.trim(),
       generation: form.generation.trim(),
@@ -109,24 +137,32 @@ export default function GaragePage() {
       purchaseDate: form.purchaseDate,
       purchasePrice,
       startOdometerKm,
-    })
+    }
+
+    if (editingId !== null) {
+      updateVehicle(editingId, data)
+    } else {
+      addVehicle(data)
+    }
     setForm(emptyForm)
+    setEditingId(null)
     setError('')
   }
 
-function handleDelete(id: string, name: string) {
-  const confirmed = window.confirm(
-    `Opravdu smazat vozidlo ${name} včetně všech jeho záznamů? Tuto akci nelze vrátit zpět.`,
-  )
-  if (confirmed) {
-    deleteVehicle(id)
-    deleteRecordsForVehicle(id)
-    deleteMaintenanceForVehicle(id)
-    deleteIntervalsForVehicle(id)
-    deleteExpensesForVehicle(id)
-    deleteDeadlinesForVehicle(id)
+  function handleDelete(id: string, name: string) {
+    const confirmed = window.confirm(
+      `Opravdu smazat vozidlo ${name} včetně všech jeho záznamů? Tuto akci nelze vrátit zpět.`,
+    )
+    if (confirmed) {
+      deleteVehicle(id)
+      deleteRecordsForVehicle(id)
+      deleteMaintenanceForVehicle(id)
+      deleteIntervalsForVehicle(id)
+      deleteExpensesForVehicle(id)
+      deleteDeadlinesForVehicle(id)
+      if (editingId === id) cancelEditing()
+    }
   }
-}
 
   return (
     <div className="max-w-3xl">
@@ -170,7 +206,7 @@ function handleDelete(id: string, name: string) {
                   </span>
                 )}
               </div>
-              <div className="mt-4 flex gap-2">
+              <div className="mt-4 flex flex-wrap gap-2">
                 {!isActive && (
                   <button
                     type="button"
@@ -180,6 +216,13 @@ function handleDelete(id: string, name: string) {
                     Použít toto auto
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => startEditing(vehicle)}
+                  className="rounded-xl px-4 py-2 text-sm font-medium text-blue-600 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                >
+                  Upravit
+                </button>
                 <button
                   type="button"
                   onClick={() => handleDelete(vehicle.id, name)}
@@ -193,8 +236,11 @@ function handleDelete(id: string, name: string) {
         })}
       </section>
 
-      <section className="mt-10 rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900">
-        <h2 className="text-xl font-semibold">Přidat auto</h2>
+      <section
+        ref={formRef}
+        className="mt-10 rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900"
+      >
+        <h2 className="text-xl font-semibold">{editingId !== null ? 'Upravit auto' : 'Přidat auto'}</h2>
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Značka *">
@@ -301,12 +347,23 @@ function handleDelete(id: string, name: string) {
 
           {error && <p className="text-sm text-red-600">{error}</p>}
 
-          <button
-            type="submit"
-            className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
-          >
-            Přidat do garáže
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              {editingId !== null ? 'Uložit změny' : 'Přidat do garáže'}
+            </button>
+            {editingId !== null && (
+              <button
+                type="button"
+                onClick={cancelEditing}
+                className="rounded-xl px-5 py-2.5 text-sm font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                Zrušit
+              </button>
+            )}
+          </div>
         </form>
       </section>
     </div>

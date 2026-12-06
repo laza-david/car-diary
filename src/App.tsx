@@ -1,6 +1,5 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
-import PlaceholderPage from './components/PlaceholderPage'
 import DashboardPage from './features/dashboard/DashboardPage'
 import ExpenseProvider from './features/expenses/ExpenseProvider'
 import ExpensesPage from './features/expenses/ExpensesPage'
@@ -8,6 +7,7 @@ import FuelPage from './features/fuel/FuelPage'
 import FuelProvider from './features/fuel/FuelProvider'
 import GaragePage from './features/garage/GaragePage'
 import VehicleProvider from './features/garage/VehicleProvider'
+import HistoryPage from './features/history/HistoryPage'
 import MaintenancePage from './features/maintenance/MaintenancePage'
 import MaintenanceProvider from './features/maintenance/MaintenanceProvider'
 import PartIntervalProvider from './features/maintenance/PartIntervalProvider'
@@ -33,15 +33,7 @@ function App() {
                       <Route path="/maintenance/parts" element={<PartsStatusPage />} />
                       <Route path="/expenses" element={<ExpensesPage />} />
                       <Route path="/reminders" element={<RemindersPage />} />
-                      <Route
-                        path="/history"
-                        element={
-                          <PlaceholderPage
-                            title="Historie"
-                            description="Tady bude časová osa všeho, co se s autem dělo."
-                          />
-                        }
-                      />
+                      <Route path="/history" element={<HistoryPage />} />
                     </Route>
                   </Routes>
                 </BrowserRouter>

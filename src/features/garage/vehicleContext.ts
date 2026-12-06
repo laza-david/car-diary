@@ -5,6 +5,7 @@ export type VehicleContextValue = {
   vehicles: Vehicle[]
   activeVehicle: Vehicle | null
   addVehicle: (data: NewVehicle) => void
+  updateVehicle: (id: string, data: NewVehicle) => void
   selectVehicle: (id: string) => void
   deleteVehicle: (id: string) => void
 }

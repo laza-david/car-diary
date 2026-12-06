@@ -4,6 +4,7 @@ import type { FuelRecord, NewFuelRecord } from '../../types/fuel'
 export type FuelContextValue = {
   records: FuelRecord[]
   addRecord: (data: NewFuelRecord) => void
+  updateRecord: (id: string, data: NewFuelRecord) => void
   deleteRecord: (id: string) => void
   deleteRecordsForVehicle: (vehicleId: string) => void
 }
