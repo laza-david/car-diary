@@ -7,6 +7,7 @@ import { useMaintenanceRecords } from '../maintenance/maintenanceContext'
 import { usePartIntervals } from '../maintenance/partIntervalContext'
 import { useDeadlines } from '../reminders/deadlineContext'
 import { useVehicles } from './vehicleContext'
+import BackupSection from '../backup/BackupSection'
 
 const fuelTypeLabels: Record<FuelType, string> = {
   petrol: 'Benzín',
@@ -366,6 +367,8 @@ export default function GaragePage() {
           </div>
         </form>
       </section>
+
+      <BackupSection />
     </div>
   )
 }
