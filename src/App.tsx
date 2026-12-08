@@ -14,6 +14,7 @@ import PartIntervalProvider from './features/maintenance/PartIntervalProvider'
 import PartsStatusPage from './features/maintenance/PartsStatusPage'
 import DeadlineProvider from './features/reminders/DeadlineProvider'
 import RemindersPage from './features/reminders/RemindersPage'
+import ReportPage from './features/report/ReportPage'
 
 function App() {
   return (
@@ -34,6 +35,7 @@ function App() {
                       <Route path="/expenses" element={<ExpensesPage />} />
                       <Route path="/reminders" element={<RemindersPage />} />
                       <Route path="/history" element={<HistoryPage />} />
+                      <Route path="/report" element={<ReportPage />} />
                     </Route>
                   </Routes>
                 </BrowserRouter>

@@ -27,9 +27,9 @@ function mobileLinkClass({ isActive }: { isActive: boolean }) {
 
 export default function AppLayout() {
   return (
-    <div className="min-h-screen bg-neutral-100 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
+    <div className="min-h-screen bg-neutral-100 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100 print:bg-white">
       {/* Sidebar for desktop */}
-      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-neutral-200 bg-white p-4 md:flex dark:border-neutral-800 dark:bg-neutral-900">
+      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-neutral-200 bg-white p-4 md:flex print:hidden dark:border-neutral-800 dark:bg-neutral-900">
         <div className="mb-8 px-3 pt-2 text-xl font-semibold tracking-tight">Car Diary</div>
         <nav className="flex flex-col gap-1">
           {navItems.map(({ to, label, icon: Icon }) => (
@@ -42,12 +42,12 @@ export default function AppLayout() {
       </aside>
 
       {/* Page content */}
-      <main className="px-5 pb-28 pt-8 md:ml-60 md:px-10 md:pb-10">
+      <main className="px-5 pb-28 pt-8 md:ml-60 md:px-10 md:pb-10 print:ml-0! print:p-0!">
         <Outlet />
       </main>
 
       {/* Bottom bar for mobile */}
-      <nav className="fixed inset-x-0 bottom-0 flex border-t border-neutral-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden dark:border-neutral-800 dark:bg-neutral-900">
+      <nav className="fixed inset-x-0 bottom-0 flex border-t border-neutral-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden print:hidden dark:border-neutral-800 dark:bg-neutral-900">
         {navItems.map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={to} end={to === '/'} className={mobileLinkClass}>
             <Icon size={22} />

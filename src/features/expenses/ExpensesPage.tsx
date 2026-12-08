@@ -232,7 +232,14 @@ export default function ExpensesPage() {
           />
         )}
       </section>
-
+      <div className="mt-6 flex justify-end">
+        <Link
+          to={`/report?year=${year}`}
+          className="rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
+        >
+          Roční report (PDF)
+        </Link>
+      </div>
       <section className="mt-6">
         <ExpenseChart monthly={yearStats.monthly} year={year} />
       </section>
