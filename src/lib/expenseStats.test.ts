@@ -5,6 +5,7 @@ import type { MaintenanceRecord } from '../types/maintenance'
 import {
   buildCostItems,
   calculateCostPerKm,
+  calculateFuelCosts,
   calculateYearStats,
   getAvailableYears,
   type CostItem,
@@ -129,5 +130,17 @@ describe('calculateCostPerKm', () => {
   it('returns null without a usable distance', () => {
     expect(calculateCostPerKm(5000, null)).toBeNull()
     expect(calculateCostPerKm(5000, 0)).toBeNull()
+  })
+})
+
+describe('calculateFuelCosts', () => {
+  it('sums only the fuel costs', () => {
+    const items: CostItem[] = [
+      { date: '2026-03-01', group: 'fuel', amount: 1000 },
+      { date: '2026-03-02', group: 'fuel', amount: 500 },
+      { date: '2026-03-05', group: 'maintenance', amount: 3000 },
+      { date: '2026-03-07', group: 'insurance', amount: 500 },
+    ]
+    expect(calculateFuelCosts(items)).toBe(1500)
   })
 })

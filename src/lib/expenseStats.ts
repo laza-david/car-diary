@@ -143,3 +143,8 @@ export function calculateCostPerKm(totalCost: number, distanceKm: number | null)
   if (distanceKm === null || distanceKm <= 0) return null
   return totalCost / distanceKm
 }
+
+// Sum of fuel costs only (used for the cost per kilometre)
+export function calculateFuelCosts(items: CostItem[]): number {
+  return calculateTotalCosts(items.filter((item) => item.group === 'fuel'))
+}

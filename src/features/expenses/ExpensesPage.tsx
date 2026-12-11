@@ -4,6 +4,7 @@ import {
   ALL_COST_GROUPS,
   buildCostItems,
   calculateCostPerKm,
+  calculateFuelCosts,
   calculateTotalCosts,
   calculateYearStats,
   getAvailableYears,
@@ -113,7 +114,7 @@ export default function ExpensesPage() {
     ...fuelRecords.filter((r) => r.vehicleId === vehicleId).map((r) => r.odometerKm),
     ...maintenanceRecords.filter((r) => r.vehicleId === vehicleId).map((r) => r.odometerKm),
   ])
-  const costPerKm = calculateCostPerKm(allTimeTotal, trackedDistanceKm)
+  const costPerKm = calculateCostPerKm(calculateFuelCosts(costItems), trackedDistanceKm)
 
   const breakdown = ALL_COST_GROUPS.map((group) => ({
     group,
@@ -220,7 +221,7 @@ export default function ExpensesPage() {
           value={costPerKm !== null ? `${formatNumber(costPerKm, 2)} Kč/km` : '—'}
           hint={
             costPerKm !== null
-              ? 'Provozní náklady děleno ujetými km ze zápisů. Údaj je přibližný.'
+              ? 'Výdaje za palivo děleno ujetými km ze zápisů. Údaj je přibližný.'
               : 'Zobrazí se, jakmile aplikace zná dva různé stavy tachometru.'
           }
         />

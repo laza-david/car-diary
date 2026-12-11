@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom'
-import { buildReminderItems } from '../../lib/deadlines'
 import {
   buildCostItems,
   calculateCostPerKm,
-  calculateTotalCosts,
+  calculateFuelCosts,
   calculateYearStats,
 } from '../../lib/expenseStats'
 import { formatNumber } from '../../lib/format'
@@ -16,13 +15,6 @@ import TimelineEntryRow from '../history/TimelineEntryRow'
 import { useVehicleTimeline } from '../history/useVehicleTimeline'
 import { useMaintenanceRecords } from '../maintenance/maintenanceContext'
 import { usePartStatuses } from '../maintenance/usePartStatuses'
-import { useDeadlines } from '../reminders/deadlineContext'
-import {
-  describeDays,
-  describePartRemaining,
-  reminderLevelClasses,
-  reminderLevelLabels,
-} from '../reminders/reminderText'
 
 function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -43,8 +35,7 @@ export default function DashboardPage() {
   const { records: fuelRecords } = useFuelRecords()
   const { records: maintenanceRecords } = useMaintenanceRecords()
   const { records: expenseRecords } = useExpenses()
-  const { deadlines } = useDeadlines()
-  const { statuses, currentOdometerKm, today } = usePartStatuses()
+  const { currentOdometerKm, today } = usePartStatuses()
   const { entries, partNames } = useVehicleTimeline()
 
   if (!activeVehicle) {
@@ -71,20 +62,17 @@ export default function DashboardPage() {
 
   const costItems = buildCostItems({ vehicleId, fuelRecords, maintenanceRecords, expenseRecords })
   const yearStats = calculateYearStats(costItems, today.getFullYear(), today)
-  const allTimeTotal = calculateTotalCosts(costItems)
+  // Spending in the current month: fuel + service + manual expenses
+  const thisMonth = yearStats.monthly[today.getMonth()]
+  const monthTotal = thisMonth ? thisMonth.fuel + thisMonth.maintenance + thisMonth.other : 0
+
   const trackedDistanceKm = calculateTrackedDistanceKm([
     activeVehicle.startOdometerKm,
     ...vehicleFuelRecords.map((record) => record.odometerKm),
     ...maintenanceRecords.filter((r) => r.vehicleId === vehicleId).map((r) => r.odometerKm),
   ])
-  const costPerKm = calculateCostPerKm(allTimeTotal, trackedDistanceKm)
+  const costPerKm = calculateCostPerKm(calculateFuelCosts(costItems), trackedDistanceKm)
 
-  const reminders = buildReminderItems({
-    deadlines,
-    partStatuses: statuses,
-    vehicleId,
-    today,
-  }).slice(0, 4)
   const recentEntries = entries.slice(0, 6)
 
   const vehicleDetails = [activeVehicle.generation, activeVehicle.year, activeVehicle.engine]
@@ -130,78 +118,34 @@ export default function DashboardPage() {
           value={averageConsumption !== null ? `${formatNumber(averageConsumption, 2)} l/100 km` : '—'}
           hint={averageConsumption === null ? 'Po dvou tankováních do plna.' : undefined}
         />
-        <StatCard label={`Výdaje v roce ${today.getFullYear()}`} value={formatMoney(yearStats.total)} />
-        <StatCard label="Provozní náklady celkem" value={formatMoney(allTimeTotal)} />
         <StatCard
           label="Cena za kilometr"
           value={costPerKm !== null ? `${formatNumber(costPerKm, 2)} Kč/km` : '—'}
-          hint={costPerKm === null ? 'Po dvou různých stavech tachometru.' : undefined}
+          hint={costPerKm === null ? 'Po dvou různých stavech tachometru.' : 'Jen z tankování.'}
         />
+        <StatCard label="Výdaje tento měsíc" value={formatMoney(monthTotal)} />
+        <StatCard label={`Výdaje v roce ${today.getFullYear()}`} value={formatMoney(yearStats.total)} />
       </section>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <section className="rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">Co je potřeba řešit</h2>
-            <Link to="/reminders" className="text-sm font-medium text-blue-600 hover:underline">
-              Všechny termíny
-            </Link>
+      <section className="mt-4 rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold">Poslední aktivita</h2>
+          <Link to="/history" className="text-sm font-medium text-blue-600 hover:underline">
+            Celá historie
+          </Link>
+        </div>
+        {recentEntries.length === 0 ? (
+          <p className="mt-4 text-sm text-neutral-500 dark:text-neutral-400">
+            Zatím tu nic není. Začněte zápisem tankování nebo servisu.
+          </p>
+        ) : (
+          <div className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800">
+            {recentEntries.map((entry) => (
+              <TimelineEntryRow key={entry.id} entry={entry} partNames={partNames} />
+            ))}
           </div>
-          {reminders.length === 0 ? (
-            <p className="mt-4 text-sm text-neutral-500 dark:text-neutral-400">
-              Žádné termíny ani díly k řešení.
-            </p>
-          ) : (
-            <div className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800">
-              {reminders.map((item) => {
-                const title =
-                  item.type === 'deadline' ? item.deadline.title : item.status.part.name
-                const detail =
-                  item.type === 'deadline'
-                    ? describeDays(item.daysLeft)
-                    : describePartRemaining(item.status)
-                const key =
-                  item.type === 'deadline'
-                    ? `deadline-${item.deadline.id}`
-                    : `part-${item.status.part.id}`
-                return (
-                  <div key={key} className="flex items-start justify-between gap-3 py-3">
-                    <div>
-                      <p className="text-sm font-medium">{title}</p>
-                      <p className="text-xs text-neutral-500 dark:text-neutral-400">{detail}</p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${reminderLevelClasses[item.level]}`}
-                    >
-                      {reminderLevelLabels[item.level]}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </section>
-
-        <section className="rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">Poslední aktivita</h2>
-            <Link to="/history" className="text-sm font-medium text-blue-600 hover:underline">
-              Celá historie
-            </Link>
-          </div>
-          {recentEntries.length === 0 ? (
-            <p className="mt-4 text-sm text-neutral-500 dark:text-neutral-400">
-              Zatím tu nic není. Začněte zápisem tankování nebo servisu.
-            </p>
-          ) : (
-            <div className="mt-2 divide-y divide-neutral-100 dark:divide-neutral-800">
-              {recentEntries.map((entry) => (
-                <TimelineEntryRow key={entry.id} entry={entry} partNames={partNames} />
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+        )}
+      </section>
     </div>
   )
 }
