@@ -60,6 +60,19 @@ export default function MaintenanceProvider({ children }: { children: ReactNode 
     return part
   }
 
+  // Deletes a custom part and removes it from every service record that uses it
+  function deleteCustomPart(id: string) {
+    const nextParts = customParts.filter((part) => part.id !== id)
+    setCustomParts(nextParts)
+    saveCustomParts(nextParts)
+    update(
+      records.map((record) => ({
+        ...record,
+        partIds: record.partIds.filter((partId) => partId !== id),
+      })),
+    )
+  }
+
   return (
     <MaintenanceContext.Provider
       value={{
@@ -70,6 +83,7 @@ export default function MaintenanceProvider({ children }: { children: ReactNode 
         deleteRecord,
         deleteRecordsForVehicle,
         addCustomPart,
+        deleteCustomPart,
       }}
     >
       {children}

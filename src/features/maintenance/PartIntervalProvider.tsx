@@ -27,10 +27,13 @@ export default function PartIntervalProvider({ children }: { children: ReactNode
   function deleteIntervalsForVehicle(vehicleId: string) {
     update(intervals.filter((item) => item.vehicleId !== vehicleId))
   }
-
+  
+  function deleteIntervalsForPart(partId: string) {
+    update(intervals.filter((item) => item.partId !== partId))
+  }
   return (
     <PartIntervalContext.Provider
-      value={{ intervals, setPartInterval, deleteIntervalsForVehicle }}
+     value={{ intervals, setPartInterval, deleteIntervalsForVehicle, deleteIntervalsForPart }}
     >
       {children}
     </PartIntervalContext.Provider>

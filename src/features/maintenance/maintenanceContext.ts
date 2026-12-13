@@ -11,6 +11,8 @@ export type MaintenanceContextValue = {
   deleteRecordsForVehicle: (vehicleId: string) => void
   // Returns the new part (or the existing one with the same name), null for an empty name
   addCustomPart: (name: string) => ServicePart | null
+    // Deletes a custom part and removes it from every service record that uses it
+  deleteCustomPart: (id: string) => void
 }
 
 export const MaintenanceContext = createContext<MaintenanceContextValue | null>(null)

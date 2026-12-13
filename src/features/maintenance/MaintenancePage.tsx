@@ -2,11 +2,12 @@ import { useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } 
 import { Link } from 'react-router-dom'
 import { formatDateString, formatNumber, todayAsInputValue } from '../../lib/format'
 import { parseOptionalNonNegativeNumber, parsePositiveNumber } from '../../lib/numbers'
-import type { MaintenanceCategory, MaintenanceRecord } from '../../types/maintenance'
+import type { MaintenanceCategory, MaintenanceRecord, ServicePart } from '../../types/maintenance'
 import { useVehicles } from '../garage/vehicleContext'
 import { useMaintenanceRecords } from './maintenanceContext'
 import { maintenanceCategoryLabels } from './maintenanceLabels'
 import MaintenanceTabs from './MaintenanceTabs'
+import { usePartIntervals } from './partIntervalContext'
 
 const inputClass =
   'w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600 dark:border-neutral-700 dark:bg-neutral-950'
@@ -51,8 +52,16 @@ function formFromRecord(record: MaintenanceRecord): FormState {
 
 export default function MaintenancePage() {
   const { activeVehicle } = useVehicles()
-  const { records, parts, addRecord, updateRecord, deleteRecord, addCustomPart } =
-    useMaintenanceRecords()
+    const {
+    records,
+    parts,
+    addRecord,
+    updateRecord,
+    deleteRecord,
+    addCustomPart,
+    deleteCustomPart,
+  } = useMaintenanceRecords()
+  const { deleteIntervalsForPart } = usePartIntervals()
   const [form, setForm] = useState<FormState>(createEmptyForm)
   // The id of the record being edited, null when a new record is being added
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -113,6 +122,18 @@ export default function MaintenancePage() {
       event.preventDefault()
       handleAddCustomPart()
     }
+  }
+
+    function handleDeleteCustomPart(part: ServicePart) {
+    const message = `Opravdu smazat díl „${part.name}“? Odebere se i ze všech servisních záznamů, kde je použitý.`
+    if (!window.confirm(message)) return
+    deleteCustomPart(part.id)
+    deleteIntervalsForPart(part.id)
+    // The part may also be ticked in the form that is open right now
+    setForm((current) => ({
+      ...current,
+      partIds: current.partIds.filter((partId) => partId !== part.id),
+    }))
   }
 
   function startEditing(record: MaintenanceRecord) {
@@ -265,16 +286,27 @@ export default function MaintenancePage() {
               Co se dělalo
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
-              {parts.map((part) => (
-                <label key={part.id} className="flex items-center gap-3 text-sm">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-blue-600"
-                    checked={form.partIds.includes(part.id)}
-                    onChange={() => togglePart(part.id)}
-                  />
-                  {part.name}
-                </label>
+                           {parts.map((part) => (
+                <div key={part.id} className="flex items-center justify-between gap-3">
+                  <label className="flex items-center gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-blue-600"
+                      checked={form.partIds.includes(part.id)}
+                      onChange={() => togglePart(part.id)}
+                    />
+                    {part.name}
+                  </label>
+                  {part.isCustom && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCustomPart(part)}
+                      className="text-xs font-medium text-red-600 hover:underline"
+                    >
+                      Smazat
+                    </button>
+                  )}
+                </div>
               ))}
             </div>
             <div className="mt-3 flex gap-2">

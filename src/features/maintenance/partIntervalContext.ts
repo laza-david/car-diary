@@ -11,6 +11,7 @@ export type PartIntervalContextValue = {
     intervalMonths: number | null,
   ) => void
   deleteIntervalsForVehicle: (vehicleId: string) => void
+  deleteIntervalsForPart: (partId: string) => void
 }
 
 export const PartIntervalContext = createContext<PartIntervalContextValue | null>(null)
