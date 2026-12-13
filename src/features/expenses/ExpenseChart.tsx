@@ -11,6 +11,11 @@ import {
 } from 'recharts'
 import type { MonthlyCosts } from '../../lib/expenseStats'
 import { formatNumber } from '../../lib/format'
+import {
+  tooltipContentStyle,
+  tooltipItemStyle,
+  tooltipLabelStyle,
+} from '../../lib/chartTooltipStyles'
 
 const monthLabels = ['Led', 'Úno', 'Bře', 'Dub', 'Kvě', 'Čvn', 'Čvc', 'Srp', 'Zář', 'Říj', 'Lis', 'Pro']
 
@@ -90,7 +95,12 @@ export default function ExpenseChart({ monthly, year }: { monthly: MonthlyCosts[
                 axisLine={false}
                 width={64}
               />
-              <Tooltip formatter={(value) => `${formatNumber(Number(value), 0)} Kč`} />
+              <Tooltip
+                formatter={(value) => `${formatNumber(Number(value), 0)} Kč`}
+                contentStyle={tooltipContentStyle}
+                labelStyle={tooltipLabelStyle}
+                itemStyle={tooltipItemStyle}
+              />
               {view === 'all' && <Legend />}
               {showFuel && <Bar dataKey="fuel" name="Palivo" stackId="costs" fill="#2563eb" />}
               {showMaintenance && (

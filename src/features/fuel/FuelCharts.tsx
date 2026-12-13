@@ -9,6 +9,11 @@ import {
 } from 'recharts'
 import type { FuelRecordWithStats } from '../../lib/fuelConsumption'
 import { formatNumber } from '../../lib/format'
+import {
+  tooltipContentStyle,
+  tooltipItemStyle,
+  tooltipLabelStyle,
+} from '../../lib/chartTooltipStyles'
 
 type ChartPoint = { time: number; value: number }
 
@@ -70,6 +75,9 @@ function ChartCard({ title, unit, digits, data, emptyHint, wide }: ChartCardProp
               <Tooltip
                 labelFormatter={(label) => formatDate(Number(label))}
                 formatter={(value) => `${formatNumber(Number(value), digits)} ${unit}`}
+                contentStyle={tooltipContentStyle}
+                labelStyle={tooltipLabelStyle}
+                itemStyle={tooltipItemStyle}
               />
               <Line
                 type="monotone"
