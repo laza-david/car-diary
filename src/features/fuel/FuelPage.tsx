@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { formatNumber, todayAsInputValue } from '../../lib/format'
+import { formatDateString, formatNumber, todayAsInputValue } from '../../lib/format'
 import { calculateAverageConsumption, calculateFuelStats } from '../../lib/fuelConsumption'
+import { calculateDrivingAverages, calculateFuelDistanceStats } from '../../lib/fuelDistance'
 import { parsePositiveNumber } from '../../lib/numbers'
 import type { FuelRecord } from '../../types/fuel'
 import { useVehicles } from '../garage/vehicleContext'
@@ -21,7 +22,15 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     </label>
   )
 }
-
+function StatCard({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <div className="rounded-3xl bg-white p-6 shadow-sm dark:bg-neutral-900">
+      <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{label}</p>
+      <p className="mt-2 text-2xl font-semibold">{value}</p>
+      <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">{hint}</p>
+    </div>
+  )
+}
 function createEmptyForm() {
   return {
     date: todayAsInputValue(),
@@ -82,6 +91,13 @@ export default function FuelPage() {
   const averageConsumption = calculateAverageConsumption(stats)
   // Newest first for display
   const rows = [...stats].reverse()
+    const distanceStats = calculateFuelDistanceStats(vehicleRecords)
+  const averages = calculateDrivingAverages(vehicleRecords)
+
+  function describeDistance(recordId: string): string {
+    const km = distanceStats.kmSincePrevious.get(recordId)
+    return km !== undefined ? `${formatNumber(km, 0)} km` : '—'
+  }
 
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }))
@@ -190,6 +206,40 @@ export default function FuelPage() {
         </div>
       </section>
 
+      <section className="mt-4 grid gap-4 sm:grid-cols-2">
+        <StatCard
+          label="Nejvíc km na jednu nádrž"
+          value={
+            distanceStats.longestTank !== null
+              ? `${formatNumber(distanceStats.longestTank.distanceKm, 0)} km`
+              : '—'
+          }
+          hint={
+            distanceStats.longestTank !== null
+              ? `Tankování ${formatDateString(distanceStats.longestTank.date)}`
+              : 'Zobrazí se po dvou tankováních.'
+          }
+        />
+        <StatCard
+          label="Průměrný nájezd za den"
+          value={averages !== null ? `${formatNumber(averages.perDay, 1)} km` : '—'}
+          hint={
+            averages !== null
+              ? `Z období ${averages.daysCovered} dnů.`
+              : 'Zobrazí se po dvou tankováních v různých dnech.'
+          }
+        />
+        <StatCard
+          label="Průměrný nájezd za měsíc"
+          value={averages !== null ? `${formatNumber(averages.perMonth, 0)} km` : '—'}
+          hint="Odhad podle denního průměru."
+        />
+        <StatCard
+          label="Průměrný nájezd za rok"
+          value={averages !== null ? `${formatNumber(averages.perYear, 0)} km` : '—'}
+          hint="Odhad podle denního průměru."
+        />
+      </section>
       <FuelCharts stats={stats} />
 
       <section
@@ -304,6 +354,7 @@ export default function FuelPage() {
                 <tr>
                   <th className="py-2 pr-4 font-medium">Datum</th>
                   <th className="py-2 pr-4 font-medium">Tachometr</th>
+                  <th className="py-2 pr-4 font-medium">Ujeto</th>
                   <th className="py-2 pr-4 font-medium">Litry</th>
                   <th className="py-2 pr-4 font-medium">Kč/l</th>
                   <th className="py-2 pr-4 font-medium">Celkem</th>
@@ -321,6 +372,9 @@ export default function FuelPage() {
                     <td className="whitespace-nowrap py-2.5 pr-4">{record.date}</td>
                     <td className="whitespace-nowrap py-2.5 pr-4">
                       {formatNumber(record.odometerKm, 0)} km
+                    </td>
+                      <td className="whitespace-nowrap py-2.5 pr-4 font-medium">
+                      {describeDistance(record.id)}
                     </td>
                     <td className="whitespace-nowrap py-2.5 pr-4">
                       {formatNumber(record.liters, 2)}

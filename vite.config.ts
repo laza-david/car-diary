@@ -10,7 +10,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-       injectRegister: false,
+      injectRegister: false,
       includeAssets: ['apple-touch-icon.png', 'favicon-64.png'],
       manifest: {
         name: 'Car Diary',
