@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { Bell, Car, Fuel, History, LayoutDashboard, Wallet, Wrench } from 'lucide-react'
+import ThemeToggle from './ThemeToggle'
 
 const navItems = [
   { to: '/', label: 'Přehled', icon: LayoutDashboard },
@@ -37,12 +38,18 @@ export default function AppLayout() {
               <Icon size={18} />
               {label}
             </NavLink>
-          ))}
+                    ))}
         </nav>
+        <div className="mt-auto px-1">
+          <ThemeToggle />
+        </div>
       </aside>
 
       {/* Page content */}
-      <main className="px-5 pb-28 pt-8 md:ml-60 md:px-10 md:pb-10 print:ml-0! print:p-0!">
+            <main className="px-5 pb-28 pt-8 md:ml-60 md:px-10 md:pb-10 print:ml-0! print:p-0!">
+        <div className="mb-4 flex justify-end md:hidden print:hidden">
+          <ThemeToggle />
+        </div>
         <Outlet />
       </main>
 
